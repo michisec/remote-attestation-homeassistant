@@ -1,0 +1,135 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Verifier hinzufügen",
+        "description": "Der Verifier prüft deine Geräte. Du fügst sie im nächsten Schritt hinzu.",
+        "data": {
+          "url": "Adresse des Verifiers",
+          "interval_minutes": "Prüfabstand"
+        },
+        "data_description": {
+          "url": "Zum Beispiel http://localhost:8080"
+        }
+      },
+      "discovery_confirm": {
+        "title": "{name} prüfen lassen",
+        "description": "„{name}“ bietet Remote Attestation an. Vom Verifier prüfen lassen? Lerne es dort vorher an.",
+        "data": {
+          "verifier": "Verifier"
+        }
+      },
+      "discovery_verifier": {
+        "title": "{name} prüfen lassen",
+        "description": "„{name}“ bietet Remote Attestation an. Welcher Verifier soll es prüfen? Die Adresse brauchst du nur einmal, für alle Geräte.",
+        "data": {
+          "url": "Adresse des Verifiers",
+          "interval_minutes": "Prüfabstand"
+        },
+        "data_description": {
+          "url": "Zum Beispiel http://localhost:8080"
+        }
+      }
+    },
+    "error": {
+      "no_attestation": "Dieses Gerät bietet die Aktion „attest“ nicht an. Läuft darauf eine Firmware mit „attestation:“, und ist es verbunden?",
+      "not_registered": "Das Gerät ist beim Verifier noch nicht eingetragen. Lerne es zuerst im Dashboard oder mit attctl enroll an.",
+      "cannot_connect": "Der Verifier ist nicht erreichbar oder antwortet mit einem Fehler.",
+      "invalid_url": "Die Adresse muss mit http:// oder https:// beginnen.",
+      "not_in_esphome": "Richte das Gerät zuerst in der ESPHome-Integration ein und bestätige dann hier erneut.",
+      "verifier_removed": "Diesen Verifier gibt es nicht mehr. Wähle einen anderen."
+    },
+    "abort": {
+      "already_configured": "Dieser Verifier oder dieses Gerät ist schon eingerichtet.",
+      "device_added": "„{name}“ wird jetzt vom Verifier geprüft.",
+      "no_mac": "Das Gerät meldet keine MAC-Adresse."
+    },
+    "flow_title": "{name}"
+  },
+  "config_subentries": {
+    "device": {
+      "initiate_flow": {
+        "user": "Gerät hinzufügen"
+      },
+      "entry_type": "Gerät",
+      "step": {
+        "user": {
+          "title": "Gerät hinzufügen",
+          "description": "Wähle ein ESPHome-Gerät mit „attestation:“ in der Firmware.",
+          "data": {
+            "device_id": "ESPHome-Gerät"
+          }
+        }
+      },
+      "error": {
+        "no_attestation": "Dieses Gerät bietet die Aktion „attest“ nicht an. Läuft darauf eine Firmware mit „attestation:“, und ist es verbunden?",
+        "not_registered": "Das Gerät ist beim Verifier noch nicht eingetragen. Lerne es zuerst im Dashboard oder mit attctl enroll an.",
+        "cannot_connect": "Der Verifier ist nicht erreichbar oder antwortet mit einem Fehler."
+      },
+      "abort": {
+        "already_configured": "Für dieses Gerät ist die Prüfung schon eingerichtet."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "description": "Gilt für alle Geräte dieses Verifiers.",
+        "data": {
+          "url": "Adresse des Verifiers",
+          "interval_minutes": "Prüfabstand"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "Der Verifier ist nicht erreichbar oder antwortet mit einem Fehler.",
+      "invalid_url": "Die Adresse muss mit http:// oder https:// beginnen."
+    },
+    "abort": {
+      "already_configured": "Dieser Verifier ist schon eingerichtet."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "trusted": {
+        "name": "Vertrauenswürdig",
+        "state": {
+          "on": "Ja",
+          "off": "Nein"
+        }
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Attestation",
+        "state": {
+          "trusted": "Vertrauenswürdig",
+          "warning": "Gültig, mit Einschränkungen",
+          "untrusted": "Nicht vertrauenswürdig",
+          "no_response": "Keine Antwort vom Gerät",
+          "verifier_error": "Verifier-Fehler",
+          "not_registered": "Nicht registriert"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Grund"
+          },
+          "reason_codes": {
+            "name": "Codes"
+          },
+          "firmware_version": {
+            "name": "Firmware-Version"
+          }
+        }
+      },
+      "last_check": {
+        "name": "Letzte Prüfung"
+      }
+    },
+    "button": {
+      "check_now": {
+        "name": "Jetzt prüfen"
+      }
+    }
+  }
+}

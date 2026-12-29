@@ -1,0 +1,135 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "Add a verifier",
+        "description": "The verifier checks your devices. You add them in the next step.",
+        "data": {
+          "url": "Verifier address",
+          "interval_minutes": "Check interval"
+        },
+        "data_description": {
+          "url": "For example http://localhost:8080"
+        }
+      },
+      "discovery_confirm": {
+        "title": "Attest {name}",
+        "description": "“{name}” offers remote attestation. Have it checked by the verifier? Enroll it there first.",
+        "data": {
+          "verifier": "Verifier"
+        }
+      },
+      "discovery_verifier": {
+        "title": "Attest {name}",
+        "description": "“{name}” offers remote attestation. Which verifier checks it? The address is only needed once, for all devices.",
+        "data": {
+          "url": "Verifier address",
+          "interval_minutes": "Check interval"
+        },
+        "data_description": {
+          "url": "For example http://localhost:8080"
+        }
+      }
+    },
+    "error": {
+      "no_attestation": "This device does not offer the “attest” action. Does its firmware include “attestation:”, and is it connected?",
+      "not_registered": "The device is not registered with the verifier yet. Enroll it first in the dashboard or with attctl enroll.",
+      "cannot_connect": "The verifier cannot be reached or returned an error.",
+      "invalid_url": "The address must start with http:// or https://.",
+      "not_in_esphome": "Add the device in the ESPHome integration first, then confirm here again.",
+      "verifier_removed": "This verifier no longer exists. Pick another one."
+    },
+    "abort": {
+      "already_configured": "This verifier or device is already set up.",
+      "device_added": "“{name}” is now checked by the verifier.",
+      "no_mac": "The device announces no MAC address."
+    },
+    "flow_title": "{name}"
+  },
+  "config_subentries": {
+    "device": {
+      "initiate_flow": {
+        "user": "Add device"
+      },
+      "entry_type": "Device",
+      "step": {
+        "user": {
+          "title": "Add device",
+          "description": "Pick an ESPHome device with “attestation:” in its firmware.",
+          "data": {
+            "device_id": "ESPHome device"
+          }
+        }
+      },
+      "error": {
+        "no_attestation": "This device does not offer the “attest” action. Does its firmware include “attestation:”, and is it connected?",
+        "not_registered": "The device is not registered with the verifier yet. Enroll it first in the dashboard or with attctl enroll.",
+        "cannot_connect": "The verifier cannot be reached or returned an error."
+      },
+      "abort": {
+        "already_configured": "This device is already set up."
+      }
+    }
+  },
+  "options": {
+    "step": {
+      "init": {
+        "description": "Applies to all devices of this verifier.",
+        "data": {
+          "url": "Verifier address",
+          "interval_minutes": "Check interval"
+        }
+      }
+    },
+    "error": {
+      "cannot_connect": "The verifier cannot be reached or returned an error.",
+      "invalid_url": "The address must start with http:// or https://."
+    },
+    "abort": {
+      "already_configured": "This verifier is already set up."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "trusted": {
+        "name": "Trusted",
+        "state": {
+          "on": "Yes",
+          "off": "No"
+        }
+      }
+    },
+    "sensor": {
+      "status": {
+        "name": "Attestation",
+        "state": {
+          "trusted": "Trusted",
+          "warning": "Valid, with limitations",
+          "untrusted": "Untrusted",
+          "no_response": "No response from device",
+          "verifier_error": "Verifier error",
+          "not_registered": "Not registered"
+        },
+        "state_attributes": {
+          "reason": {
+            "name": "Reason"
+          },
+          "reason_codes": {
+            "name": "Codes"
+          },
+          "firmware_version": {
+            "name": "Firmware version"
+          }
+        }
+      },
+      "last_check": {
+        "name": "Last check"
+      }
+    },
+    "button": {
+      "check_now": {
+        "name": "Check now"
+      }
+    }
+  }
+}

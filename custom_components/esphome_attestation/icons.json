@@ -1,0 +1,25 @@
+{
+  "entity": {
+    "binary_sensor": {
+      "trusted": {
+        "default": "mdi:shield-alert-outline",
+        "state": {
+          "on": "mdi:shield-check"
+        }
+      }
+    },
+    "sensor": {
+      "status": {
+        "default": "mdi:shield-search"
+      },
+      "last_check": {
+        "default": "mdi:clock-check-outline"
+      }
+    },
+    "button": {
+      "check_now": {
+        "default": "mdi:shield-refresh"
+      }
+    }
+  }
+}

@@ -1,0 +1,3 @@
+# Python 3.14. Usage: pytest -c tests_ha/pytest.ini tests_ha
+pytest-homeassistant-custom-component==0.13.375
+habluetooth==7.1.2  # matches Home Assistant 2026.10, newer versions break the test package
