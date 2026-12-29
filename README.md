@@ -12,8 +12,17 @@ Needs **Home Assistant 2026.10** or later.
 2. In HACS, add `https://github.com/michisec/remote-attestation-homeassistant` under **Custom repositories** as an **Integration** and install **Remote Attestation for ESPHome**. Without HACS, copy `custom_components/esphome_attestation` into the `custom_components` folder of your configuration.
 3. Restart Home Assistant. It then discovers the device under **Settings → Devices & services**.
 4. Enter the address of the verifier, for example `http://ADDRESS:8080`. This is only needed for the first device.
+5. If the verifier does not know the device yet, enter its admin token to [enroll](#enrolling) it.
 
 If the device is not discovered, add the integration **Remote Attestation for ESPHome** there and then choose **Add device**.
+
+## Enrolling
+
+Enrolling registers the key of the device with the verifier and accepts the firmware it runs right now. **Only do this for a device you have just flashed yourself**: a device that was already manipulated is accepted as it is, only later changes are noticed. For a stricter check, add the device with its firmware file in the [dashboard](https://github.com/michisec/remote-attestation-dashboard) instead.
+
+A device becomes untrusted after its flash was erased, or after an update whose firmware file was not added in the dashboard. If you did that yourself, open the integration and click the gear next to the device (**Enroll again**). A new key is only accepted after you confirm it.
+
+The admin token is asked for every time and never stored. It is sent to the verifier, without encryption if its address starts with `http://`. This needs a verifier that supports it, with an older one the dialog refers to the dashboard.
 
 ## Discovery and settings
 

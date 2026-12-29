@@ -16,7 +16,17 @@ from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator
 from homeassistant.util import dt as dt_util
 
-from .const import ACTION_ATTEST, ANSWER_TIMEOUT, CONF_INTERVAL, CONF_NODE, DEFAULT_INTERVAL, DOMAIN, EVENT_TOKEN
+from .const import (
+    ACTION_ATTEST,
+    ACTION_IDENTITY,
+    ANSWER_TIMEOUT,
+    CONF_INTERVAL,
+    CONF_NODE,
+    DEFAULT_INTERVAL,
+    DOMAIN,
+    EVENT_IDENTITY,
+    EVENT_TOKEN,
+)
 from .verifier import NotRegisteredError, VerifierClient, VerifierError
 
 _LOGGER = logging.getLogger(__name__)
@@ -48,9 +58,55 @@ class DeviceError(Exception):
     """The device did not answer or answered with an error."""
 
 
-def action_name(node: str) -> str:
+def action_name(node: str, action: str = ACTION_ATTEST) -> str:
     """Name of the action as registered by the ESPHome integration."""
-    return f"{node.replace('-', '_')}_{ACTION_ATTEST}"
+    return f"{node.replace('-', '_')}_{action}"
+
+
+async def ask_token(hass: HomeAssistant, device_id: str, node: str, nonce: str) -> str:
+    """Sends the nonce to the device and waits for the event with the token."""
+    answer = await _ask_device(hass, device_id, action_name(node), EVENT_TOKEN, {"nonce": nonce})
+    if token := answer.get("token"):
+        return token
+    raise DeviceError(f"The device reports an error: {answer.get('error', 'no token')}")
+
+
+async def ask_identity(hass: HomeAssistant, device_id: str, node: str) -> tuple[str, int]:
+    """Public key and hardware ID of the device, and how often it checks itself in seconds."""
+    answer = await _ask_device(hass, device_id, action_name(node, ACTION_IDENTITY), EVENT_IDENTITY, {})
+    if not (identity := answer.get("identity")):
+        raise DeviceError(f"The device reports an error: {answer.get('error', 'no identity')}")
+    try:
+        return identity, int(answer.get("interval_max", 0))  # missing without runtime checks
+    except ValueError:
+        return identity, 0
+
+
+async def _ask_device(
+    hass: HomeAssistant, device_id: str, action: str, event_type: str, data: dict[str, str]
+) -> dict[str, Any]:
+    """Calls an action and waits for the event with the answer. It must repeat the data of the call."""
+    if dr.async_get(hass).async_get(device_id) is None:
+        raise DeviceError("The ESPHome device was removed from Home Assistant. Delete it here and add it again")
+    answer: asyncio.Future[dict[str, Any]] = hass.loop.create_future()
+
+    @callback
+    def on_event(event: Event) -> None:
+        expected = {ATTR_DEVICE_ID: device_id, **data}
+        if all(event.data.get(key) == value for key, value in expected.items()) and not answer.done():
+            answer.set_result(event.data)
+
+    unsubscribe = hass.bus.async_listen(event_type, on_event)
+    try:
+        async with asyncio.timeout(ANSWER_TIMEOUT.total_seconds()):
+            await hass.services.async_call("esphome", action, data, blocking=True)
+            return await answer
+    except TimeoutError as err:
+        raise DeviceError("The device did not answer in time") from err
+    except HomeAssistantError as err:  # also: action is missing or device not connected
+        raise DeviceError(f"The device cannot be reached: {err}") from err
+    finally:
+        unsubscribe()
 
 
 class AttestationCoordinator(DataUpdateCoordinator[CheckResult]):
@@ -81,7 +137,7 @@ class AttestationCoordinator(DataUpdateCoordinator[CheckResult]):
     async def _check(self) -> CheckResult:
         try:
             nonce = await self._verifier.challenge(self.node)
-            token = await self._ask_device(nonce)
+            token = await ask_token(self.hass, self.device_id, self.node, nonce)
             return self._from_verdict(await self._verifier.verify(self.node, token))
         except NotRegisteredError as err:
             return self._failure(Status.NOT_REGISTERED, err)
@@ -89,33 +145,6 @@ class AttestationCoordinator(DataUpdateCoordinator[CheckResult]):
             return self._failure(Status.VERIFIER_ERROR, err)
         except DeviceError as err:
             return self._failure(Status.NO_RESPONSE, err)
-
-    async def _ask_device(self, nonce: str) -> str:
-        """Sends the nonce to the device and waits for the event with the token."""
-        if dr.async_get(self.hass).async_get(self.device_id) is None:
-            raise DeviceError("The ESPHome device was removed from Home Assistant. Delete it here and add it again")
-        answer: asyncio.Future[dict[str, Any]] = self.hass.loop.create_future()
-
-        @callback
-        def on_event(event: Event) -> None:
-            data = event.data
-            if data.get(ATTR_DEVICE_ID) == self.device_id and data.get("nonce") == nonce and not answer.done():
-                answer.set_result(data)
-
-        unsubscribe = self.hass.bus.async_listen(EVENT_TOKEN, on_event)
-        try:
-            async with asyncio.timeout(ANSWER_TIMEOUT.total_seconds()):
-                await self.hass.services.async_call("esphome", action_name(self.node), {"nonce": nonce}, blocking=True)
-                data = await answer
-        except TimeoutError as err:
-            raise DeviceError("The device did not answer in time") from err
-        except HomeAssistantError as err:  # also: action is missing or device not connected
-            raise DeviceError(f"The device cannot be reached: {err}") from err
-        finally:
-            unsubscribe()
-        if token := data.get("token"):
-            return token
-        raise DeviceError(f"The device reports an error: {data.get('error', 'no token')}")
 
     def _from_verdict(self, verdict: dict[str, Any]) -> CheckResult:
         """Takes over the verdict. Anything unknown counts as a verifier error."""

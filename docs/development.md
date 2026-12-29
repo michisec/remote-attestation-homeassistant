@@ -13,7 +13,7 @@ In the integration:
 
 | File | Task |
 |---|---|
-| `config_flow.py` | setup, discovery and options |
+| `config_flow.py` | setup, discovery, enrolling and options |
 | `coordinator.py` | gets the token from the device and the result from the verifier |
 | `verifier.py` | client for the HTTP API of the [verifier](https://github.com/michisec/remote-attestation-verifier) |
 | `entity.py`, `sensor.py`, `binary_sensor.py`, `button.py` | entities |

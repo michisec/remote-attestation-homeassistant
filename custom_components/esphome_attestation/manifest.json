@@ -1,6 +1,7 @@
 {
   "domain": "esphome_attestation",
   "name": "Remote Attestation for ESPHome",
+  "categories": ["diy_makers.boards_hardware"],
   "codeowners": ["@michisec"],
   "config_flow": true,
   "dependencies": ["esphome"],
