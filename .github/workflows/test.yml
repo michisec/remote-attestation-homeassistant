@@ -1,0 +1,59 @@
+name: Test
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_call: # by the release
+
+permissions:
+  contents: read
+
+jobs:
+  python:
+    name: Format, lint and test
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Set up Python
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14.11"
+          cache: pip
+          cache-dependency-path: requirements-ha.txt
+
+      - name: Install Home Assistant and the test tools
+        run: pip install -r requirements-ha.txt
+
+      - name: Check formatting
+        run: ruff format --check
+
+      - name: Lint
+        run: ruff check
+
+      - name: Test
+        run: pytest -c tests_ha/pytest.ini tests_ha
+
+  hassfest:
+    name: Validate with hassfest
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Validate
+        uses: home-assistant/actions/hassfest@07f46fd2e19967768b5fd3000f91f857452b767c # 2026.11.0
+
+  hacs:
+    name: Validate with HACS
+    # Checks the repository on GitHub like a user of HACS sees it, so it has to be public.
+    if: ${{ !github.event.repository.private }}
+    runs-on: ubuntu-latest
+    steps:
+      - name: Validate
+        uses: hacs/action@d556e736723344f83838d08488c983a15381059a # 22.5.0
+        with:
+          category: integration
+          comment: false

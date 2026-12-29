@@ -61,7 +61,9 @@ async def test_requests_to_verifier(hass, entry, node, verifier, aioclient_mock)
 
 @pytest.mark.parametrize("result", ["warning", "untrusted"])
 async def test_not_trusted(hass, entry, node, verifier, result):
-    verifier(result, [{"code": "a", "level": result, "text": "Reason A"}, {"code": "b", "level": result, "text": "Reason B"}])
+    verifier(
+        result, [{"code": "a", "level": result, "text": "Reason A"}, {"code": "b", "level": result, "text": "Reason B"}]
+    )
     await setup(hass, entry)
     s = states(hass)
     assert s["trusted"].state == "off"

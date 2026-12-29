@@ -1,0 +1,126 @@
+name: Create Release
+run-name: Create Release v${{ inputs.version }}
+
+on:
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Version without the v, for example 1.2.3 or 1.2.3-rc.1"
+        required: true
+        type: string
+
+permissions:
+  contents: read
+
+concurrency: release
+
+env:
+  VERSION: ${{ inputs.version }}
+
+jobs:
+  validate:
+    name: Validate the version
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check branch and version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [ "$GITHUB_REF" != "refs/heads/main" ]; then
+            echo "::error::Releases are only created from main."
+            exit 1
+          fi
+          number='(0|[1-9][0-9]*)'
+          if ! [[ "$VERSION" =~ ^$number\.$number\.$number(-[0-9A-Za-z]+([.-][0-9A-Za-z]+)*)?$ ]]; then
+            echo "::error::Not a version like 1.2.3 or 1.2.3-rc.1: $VERSION"
+            exit 1
+          fi
+          # A published version must never change.
+          tags="$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/tags/v$VERSION" --jq '.[].ref')"
+          if grep -qxF "refs/tags/v$VERSION" <<< "$tags"; then
+            echo "::error::v$VERSION has already been released."
+            exit 1
+          fi
+
+  test:
+    name: Test
+    needs: validate
+    uses: ./.github/workflows/test.yml
+
+  version:
+    name: Set the version
+    needs: test
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    outputs:
+      sha: ${{ steps.commit.outputs.sha }}
+    steps:
+      - name: Check if the bot is available
+        id: bot
+        env:
+          CLIENT_ID: ${{ vars.BOT_CLIENT_ID }}
+          PRIVATE_KEY: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+        run: |
+          if [ -n "$CLIENT_ID" ] && [ -n "$PRIVATE_KEY" ]; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Create GitHub App token
+        id: app-token
+        if: steps.bot.outputs.available == 'true'
+        uses: actions/create-github-app-token@acaece7d8da19e4b5d04e168913c70a76932682e # v3.5.0
+        with:
+          client-id: ${{ vars.BOT_CLIENT_ID }}
+          private-key: ${{ secrets.BOT_APP_PRIVATE_KEY }}
+
+      - name: Checkout
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      # GitHub signs commits that are created through its API, unlike those from git push.
+      - name: Set the version in the manifest and commit it
+        id: commit
+        env:
+          GH_TOKEN: ${{ steps.app-token.outputs.token || github.token }}
+        run: |
+          file=custom_components/esphome_attestation/manifest.json
+          sed -i -E "s/^  \"version\": \".*\",$/  \"version\": \"$VERSION\",/" "$file"
+          jq -e --arg version "$VERSION" '.version == $version' "$file" > /dev/null
+
+          sha="$(git rev-parse HEAD)"
+          if ! git diff --quiet; then
+            # Fails if main has changed since the tests.
+            jq -n --arg repo "$GITHUB_REPOSITORY" --arg head "$sha" --arg file "$file" \
+              --arg title "chore: release v$VERSION" --arg contents "$(base64 -w0 "$file")" '{
+                query: "mutation($input: CreateCommitOnBranchInput!) { createCommitOnBranch(input: $input) { commit { oid } } }",
+                variables: {input: {
+                  branch: {repositoryNameWithOwner: $repo, branchName: "main"},
+                  expectedHeadOid: $head,
+                  message: {headline: $title},
+                  fileChanges: {additions: [{path: $file, contents: $contents}]}
+                }}
+              }' > "$RUNNER_TEMP/commit.json"
+            sha="$(gh api graphql --input "$RUNNER_TEMP/commit.json" --jq .data.createCommitOnBranch.commit.oid)"
+          fi
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          echo "sha=$sha" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Draft the release
+    needs: version
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      # The tag is only created when the draft is published.
+      - name: Create the draft
+        uses: softprops/action-gh-release@4b16ca36ffa01f3b44351ceb81325d21f48602d5 # v3.1.1
+        with:
+          tag_name: v${{ inputs.version }}
+          target_commitish: ${{ needs.version.outputs.sha }}
+          name: "🔖 Remote Attestation for ESPHome ${{ inputs.version }}"
+          body: |
+            Install or update **Remote Attestation for ESPHome** in HACS, then restart Home Assistant.
+          generate_release_notes: true
+          draft: true
+          prerelease: ${{ contains(inputs.version, '-') }}

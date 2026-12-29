@@ -2,24 +2,22 @@
 
 Guide for coding agents and new contributors. This integration shows in Home Assistant whether ESPHome devices run the expected firmware. It is one of four parts, see [Remote Attestation for ESPHome](https://github.com/michisec/remote-attestation-for-esphome).
 
-| Folder | Content |
-|---|---|
-| `custom_components/esphome_attestation` | the integration |
-| `tests_ha` | tests with a mocked verifier. `e2e.py` is called by the end-to-end tests in remote-attestation-for-esphome |
+## Where to find what
 
-It uses the HTTP API of the [verifier](https://github.com/michisec/remote-attestation-verifier) and the actions and events of the ESPHome component. Their names are in `const.py` and must match the other repositories.
+See [docs/development.md](docs/development.md). The names of actions and events are in `const.py` and must match the other repositories.
 
 ## Checking a change
 
-Run `pytest -c tests_ha/pytest.ini tests_ha` (Python 3.14, own environment with `requirements-ha.txt`).
+Run `ruff check && ruff format --check && pytest -c tests_ha/pytest.ini tests_ha` on Linux (Python 3.14, own environment with `requirements-ha.txt`).
 
-- There is no CI. Nobody else notices a broken test.
+- GitHub Actions runs the same checks, hassfest and the HACS validation for every pull request and every push to `main`.
 - Say which tests did not run.
 
 ## Rules
 
 - **Fail closed.** Anything unknown, missing or broken must never count as trusted.
 - Texts are in `translations`, always change German and English together.
+- **Version:** never change `version` in `manifest.json` by hand, the workflow "Create Release" does it.
 
 ## Style
 

@@ -7,8 +7,6 @@ via mDNS, see the manifest.
 from types import MappingProxyType
 from typing import Any
 
-import voluptuous as vol
-
 from homeassistant.config_entries import (
     SOURCE_IGNORE,
     ConfigEntry,
@@ -39,6 +37,7 @@ from homeassistant.helpers.selector import (
     TextSelectorType,
 )
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
+import voluptuous as vol
 
 from .const import CONF_INTERVAL, CONF_NODE, CONF_VERIFIER, DEFAULT_INTERVAL, DOMAIN, SUBENTRY_DEVICE
 from .coordinator import action_name
@@ -195,9 +194,7 @@ class AttestationConfigFlow(ConfigFlow, domain=DOMAIN):
                         return self._add_to(entry)
                 device = _device(self.hass, _device_by_mac(self.hass, self._mac))
                 await self.async_set_unique_id(None)  # the entry is the verifier, not this device
-                return self.async_create_entry(
-                    title=options[CONF_URL], data={}, options=options, subentries=[device]
-                )
+                return self.async_create_entry(title=options[CONF_URL], data={}, options=options, subentries=[device])
         return self.async_show_form(
             step_id="discovery_verifier",
             data_schema=self.add_suggested_values_to_schema(VERIFIER_SCHEMA, user_input),

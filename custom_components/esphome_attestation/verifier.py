@@ -1,6 +1,5 @@
 """Client for the REST API of the verifier."""
 
-import asyncio
 from typing import Any
 
 from aiohttp import ClientError, ClientSession, ClientTimeout
@@ -34,7 +33,7 @@ class VerifierClient:
             async with self._session.get(self._url + "/healthz", timeout=_TIMEOUT) as response:
                 if response.status != 204:
                     raise VerifierError(f"HTTP {response.status}")
-        except (ClientError, asyncio.TimeoutError, ValueError) as err:
+        except (TimeoutError, ClientError, ValueError) as err:
             raise VerifierError(str(err) or type(err).__name__) from err
 
     async def challenge(self, device_id: str) -> str:
@@ -52,7 +51,7 @@ class VerifierClient:
         try:
             async with self._session.post(self._url + path, json=body, timeout=_TIMEOUT) as response:
                 answer = await response.json()
-        except (ClientError, asyncio.TimeoutError, ValueError) as err:
+        except (TimeoutError, ClientError, ValueError) as err:
             raise VerifierError(str(err) or type(err).__name__) from err
         if not isinstance(answer, dict):
             raise VerifierError("Unexpected response")

@@ -94,6 +94,9 @@ async def main(config: Path, verifier: str, port: int, app: Path, pid: int, key:
 if __name__ == "__main__":
     logging.basicConfig(level=logging.WARNING, stream=sys.stderr)
     args = sys.argv[1:]
-    print("RESULT " + json.dumps(asyncio.run(main(Path(args[0]), args[1], int(args[2]), Path(args[3]), int(args[4]), args[5]))))
+    print(
+        "RESULT "
+        + json.dumps(asyncio.run(main(Path(args[0]), args[1], int(args[2]), Path(args[3]), int(args[4]), args[5])))
+    )
     sys.stdout.flush()
     os._exit(0)  # HA leaves background threads behind

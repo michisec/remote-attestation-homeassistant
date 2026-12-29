@@ -43,19 +43,7 @@ content: "{{ state_attr('sensor.my_device_attestation', 'reason') }}"
 
 ## Development
 
-The tests need Python 3.14:
-
-```bash
-pip install -r requirements-ha.txt
-```
-
-```bash
-pytest -c tests_ha/pytest.ini tests_ha
-```
-
-`tests_ha/e2e.py` runs a real Home Assistant with a virtual device. It is called by the end-to-end tests in [remote-attestation-for-esphome](https://github.com/michisec/remote-attestation-for-esphome/blob/main/docs/development.md#tests).
-
-To release, raise `version` in `manifest.json`, merge, then publish a GitHub release.
+See [docs/development.md](docs/development.md).
 
 ## License
 
