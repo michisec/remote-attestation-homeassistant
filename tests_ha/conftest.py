@@ -30,11 +30,15 @@ async def device(hass: HomeAssistant):
 
 
 class Node:
-    """Answers the attest action, normally like the real device."""
+    """Answers the actions, normally like the real device."""
 
     def __init__(self, hass, device_id):
         self.hass, self.device_id, self.calls = hass, device_id, 0
         self.answers = lambda nonce: [{"device_id": device_id, "nonce": nonce, "token": "dG9rZW4="}]
+        self.identity = {"device_id": device_id, "identity": "aWQ=", "interval_max": "60"}
+
+    async def send_identity(self, call: ServiceCall):
+        self.hass.bus.async_fire("esphome.attestation_identity", self.identity)
 
     async def attest(self, call: ServiceCall):
         self.calls += 1
@@ -46,6 +50,7 @@ class Node:
 def node(hass, device):
     node = Node(hass, device.id)
     hass.services.async_register("esphome", "wohn_zimmer_attest", node.attest)
+    hass.services.async_register("esphome", "wohn_zimmer_attestation_identity", node.send_identity)
     return node
 
 

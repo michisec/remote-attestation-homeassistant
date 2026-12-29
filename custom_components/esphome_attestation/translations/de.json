@@ -14,7 +14,7 @@
       },
       "discovery_confirm": {
         "title": "{name} prüfen lassen",
-        "description": "„{name}“ bietet Remote Attestation an. Vom Verifier prüfen lassen? Lerne es dort vorher an.",
+        "description": "„{name}“ bietet Remote Attestation an. Vom Verifier prüfen lassen? Kennt er das Gerät noch nicht, kannst du es im nächsten Schritt anlernen.",
         "data": {
           "verifier": "Verifier"
         }
@@ -29,6 +29,16 @@
         "data_description": {
           "url": "Zum Beispiel http://localhost:8080"
         }
+      },
+      "enroll": {
+        "title": "{name} anlernen",
+        "description": "Der Verifier kennt „{name}“ noch nicht. Beim Anlernen gilt die Firmware als richtig, die gerade auf dem Gerät läuft, erst spätere Änderungen fallen auf. Fahre also nur fort, wenn du es gerade selbst geflasht hast.\n\nFür eine strengere Prüfung schließe diesen Dialog und lade die Firmware-Datei im Dashboard hoch.",
+        "data": {
+          "admin_token": "Admin-Token des Verifiers"
+        },
+        "data_description": {
+          "admin_token": "ATT_ADMIN_TOKEN aus der Datei verifier.env oder admin_token in der Konfiguration der Home-Assistant-App. Er wird nur für diesen Schritt benutzt und nicht gespeichert."
+        }
       }
     },
     "error": {
@@ -37,7 +47,11 @@
       "cannot_connect": "Der Verifier ist nicht erreichbar oder antwortet mit einem Fehler.",
       "invalid_url": "Die Adresse muss mit http:// oder https:// beginnen.",
       "not_in_esphome": "Richte das Gerät zuerst in der ESPHome-Integration ein und bestätige dann hier erneut.",
-      "verifier_removed": "Diesen Verifier gibt es nicht mehr. Wähle einen anderen."
+      "verifier_removed": "Diesen Verifier gibt es nicht mehr. Wähle einen anderen.",
+      "wrong_token": "Der Admin-Token ist falsch.",
+      "already_registered": "Der Verifier kennt dieses Gerät schon unter einem anderen Namen. Gib ihm wieder den alten Namen.",
+      "refused": "Der Verifier hat das abgelehnt: {reason}",
+      "no_response": "Das Gerät hat seine Daten nicht geschickt. {reason}"
     },
     "abort": {
       "already_configured": "Dieser Verifier oder dieses Gerät ist schon eingerichtet.",
@@ -49,7 +63,8 @@
   "config_subentries": {
     "device": {
       "initiate_flow": {
-        "user": "Gerät hinzufügen"
+        "user": "Gerät hinzufügen",
+        "reconfigure": "Neu anlernen"
       },
       "entry_type": "Gerät",
       "step": {
@@ -59,15 +74,45 @@
           "data": {
             "device_id": "ESPHome-Gerät"
           }
+        },
+        "enroll": {
+          "title": "{name} anlernen",
+          "description": "Der Verifier kennt „{name}“ noch nicht. Beim Anlernen gilt die Firmware als richtig, die gerade auf dem Gerät läuft, erst spätere Änderungen fallen auf. Fahre also nur fort, wenn du es gerade selbst geflasht hast.\n\nFür eine strengere Prüfung schließe diesen Dialog und lade die Firmware-Datei im Dashboard hoch.",
+          "data": {
+            "admin_token": "Admin-Token des Verifiers"
+          },
+          "data_description": {
+            "admin_token": "ATT_ADMIN_TOKEN aus der Datei verifier.env oder admin_token in der Konfiguration der Home-Assistant-App. Er wird nur für diesen Schritt benutzt und nicht gespeichert."
+          }
+        },
+        "reconfigure": {
+          "title": "{name} neu anlernen",
+          "description": "Übernimmt die Firmware, die gerade auf „{name}“ läuft. Fahre nur fort, wenn du das Gerät gerade selbst aktualisiert oder geflasht hast. Ist es aus einem anderen Grund nicht vertrauenswürdig, kläre zuerst, warum.",
+          "data": {
+            "admin_token": "Admin-Token des Verifiers",
+            "replace": "Schlüssel des Geräts ersetzen"
+          },
+          "data_description": {
+            "admin_token": "ATT_ADMIN_TOKEN aus der Datei verifier.env oder admin_token in der Konfiguration der Home-Assistant-App. Er wird nur für diesen Schritt benutzt und nicht gespeichert.",
+            "replace": "Nur, wenn du den Flash des Geräts selbst gelöscht hast. Sonst gibt sich vielleicht ein anderes Gerät als dieses aus."
+          }
         }
       },
       "error": {
         "no_attestation": "Dieses Gerät bietet die Aktion „attest“ nicht an. Läuft darauf eine Firmware mit „attestation:“, und ist es verbunden?",
         "not_registered": "Das Gerät ist beim Verifier noch nicht eingetragen. Lerne es zuerst im Dashboard oder mit attctl enroll an.",
-        "cannot_connect": "Der Verifier ist nicht erreichbar oder antwortet mit einem Fehler."
+        "cannot_connect": "Der Verifier ist nicht erreichbar oder antwortet mit einem Fehler.",
+        "wrong_token": "Der Admin-Token ist falsch.",
+        "already_registered": "Der Verifier kennt dieses Gerät schon unter einem anderen Namen. Gib ihm wieder den alten Namen.",
+        "refused": "Der Verifier hat das abgelehnt: {reason}",
+        "no_response": "Das Gerät hat seine Daten nicht geschickt. {reason}",
+        "key_changed": "Das Gerät hat einen anderen Schlüssel als bisher. Das ist normal, wenn der Flash gelöscht wurde. Bestätige unten, dass der Schlüssel ersetzt werden darf."
       },
       "abort": {
-        "already_configured": "Für dieses Gerät ist die Prüfung schon eingerichtet."
+        "already_configured": "Für dieses Gerät ist die Prüfung schon eingerichtet.",
+        "cannot_connect": "Der Verifier ist nicht erreichbar oder antwortet mit einem Fehler.",
+        "reconfigure_successful": "Das Gerät wurde neu angelernt.",
+        "verifier_too_old": "Dieser Verifier ist zu alt, um Geräte von hier aus anzulernen. Aktualisiere ihn oder nutze das Dashboard."
       }
     }
   },

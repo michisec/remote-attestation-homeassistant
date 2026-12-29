@@ -16,6 +16,7 @@ Run `ruff check && ruff format --check && pytest -c tests_ha/pytest.ini tests_ha
 ## Rules
 
 - **Fail closed.** Anything unknown, missing or broken must never count as trusted.
+- The admin token is never stored or logged. The verifier decides on every change.
 - Texts are in `translations`, always change German and English together.
 - **Version:** never change `version` in `manifest.json` by hand, the workflow "Create Release" does it.
 

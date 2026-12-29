@@ -96,6 +96,7 @@ async def test_device_without_attestation(hass, empty, device, verifier):
 )
 async def test_verifier_refuses_device(hass, empty, device, node, aioclient_mock, answer, error):
     aioclient_mock.post(f"{URL}/challenge", **answer)
+    aioclient_mock.post(f"{URL}/devices/from-identity", status=404)  # an old verifier
     assert (await add_device(hass, empty, device))["errors"] == {"base": error}
 
 
@@ -208,6 +209,7 @@ async def test_discovery_errors(hass, empty, device, aioclient_mock):
     assert (await confirm(hass, flow))["errors"] == {"base": "no_attestation"}
     hass.services.async_register("esphome", "wohn_zimmer_attest", lambda call: None)
     aioclient_mock.post(f"{URL}/challenge", status=404, json={"error": "x"})
+    aioclient_mock.post(f"{URL}/devices/from-identity", status=404)  # an old verifier
     assert (await confirm(hass, flow))["errors"] == {"base": "not_registered"}
 
 

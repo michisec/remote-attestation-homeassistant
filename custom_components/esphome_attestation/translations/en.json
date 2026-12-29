@@ -14,7 +14,7 @@
       },
       "discovery_confirm": {
         "title": "Attest {name}",
-        "description": "“{name}” offers remote attestation. Have it checked by the verifier? Enroll it there first.",
+        "description": "“{name}” offers remote attestation. Have it checked by the verifier? If the verifier does not know it yet, you can enroll it in the next step.",
         "data": {
           "verifier": "Verifier"
         }
@@ -29,6 +29,16 @@
         "data_description": {
           "url": "For example http://localhost:8080"
         }
+      },
+      "enroll": {
+        "title": "Enroll {name}",
+        "description": "The verifier does not know “{name}” yet. Enrolling accepts the firmware that the device runs right now, and only later changes are noticed. So only continue if you have just flashed it yourself.\n\nFor a stricter check, close this dialog and upload the firmware file in the dashboard.",
+        "data": {
+          "admin_token": "Admin token of the verifier"
+        },
+        "data_description": {
+          "admin_token": "ATT_ADMIN_TOKEN from the file verifier.env, or admin_token in the configuration of the Home Assistant app. It is only used for this step and not stored."
+        }
       }
     },
     "error": {
@@ -37,7 +47,11 @@
       "cannot_connect": "The verifier cannot be reached or returned an error.",
       "invalid_url": "The address must start with http:// or https://.",
       "not_in_esphome": "Add the device in the ESPHome integration first, then confirm here again.",
-      "verifier_removed": "This verifier no longer exists. Pick another one."
+      "verifier_removed": "This verifier no longer exists. Pick another one.",
+      "wrong_token": "The admin token is wrong.",
+      "already_registered": "The verifier already knows this device under another name. Give it its old name again.",
+      "refused": "The verifier refused this: {reason}",
+      "no_response": "The device did not send its data. {reason}"
     },
     "abort": {
       "already_configured": "This verifier or device is already set up.",
@@ -49,7 +63,8 @@
   "config_subentries": {
     "device": {
       "initiate_flow": {
-        "user": "Add device"
+        "user": "Add device",
+        "reconfigure": "Enroll again"
       },
       "entry_type": "Device",
       "step": {
@@ -59,15 +74,45 @@
           "data": {
             "device_id": "ESPHome device"
           }
+        },
+        "enroll": {
+          "title": "Enroll {name}",
+          "description": "The verifier does not know “{name}” yet. Enrolling accepts the firmware that the device runs right now, and only later changes are noticed. So only continue if you have just flashed it yourself.\n\nFor a stricter check, close this dialog and upload the firmware file in the dashboard.",
+          "data": {
+            "admin_token": "Admin token of the verifier"
+          },
+          "data_description": {
+            "admin_token": "ATT_ADMIN_TOKEN from the file verifier.env, or admin_token in the configuration of the Home Assistant app. It is only used for this step and not stored."
+          }
+        },
+        "reconfigure": {
+          "title": "Enroll {name} again",
+          "description": "Accepts the firmware that “{name}” runs right now. Only continue if you have just updated or flashed it yourself. If the device is untrusted for any other reason, find out why first.",
+          "data": {
+            "admin_token": "Admin token of the verifier",
+            "replace": "Replace the key of the device"
+          },
+          "data_description": {
+            "admin_token": "ATT_ADMIN_TOKEN from the file verifier.env, or admin_token in the configuration of the Home Assistant app. It is only used for this step and not stored.",
+            "replace": "Only if you have erased the flash of the device yourself. Otherwise another device may be pretending to be this one."
+          }
         }
       },
       "error": {
         "no_attestation": "This device does not offer the “attest” action. Does its firmware include “attestation:”, and is it connected?",
         "not_registered": "The device is not registered with the verifier yet. Enroll it first in the dashboard or with attctl enroll.",
-        "cannot_connect": "The verifier cannot be reached or returned an error."
+        "cannot_connect": "The verifier cannot be reached or returned an error.",
+        "wrong_token": "The admin token is wrong.",
+        "already_registered": "The verifier already knows this device under another name. Give it its old name again.",
+        "refused": "The verifier refused this: {reason}",
+        "no_response": "The device did not send its data. {reason}",
+        "key_changed": "The device has a different key than before. That is normal after erasing its flash. Confirm below that the key may be replaced."
       },
       "abort": {
-        "already_configured": "This device is already set up."
+        "already_configured": "This device is already set up.",
+        "cannot_connect": "The verifier cannot be reached or returned an error.",
+        "reconfigure_successful": "The device has been enrolled again.",
+        "verifier_too_old": "This verifier is too old to enroll devices from here. Update it, or use the dashboard."
       }
     }
   },

@@ -10,6 +10,7 @@ from typing import Any
 from homeassistant.config_entries import (
     SOURCE_IGNORE,
     ConfigEntry,
+    ConfigEntryState,
     ConfigFlow,
     ConfigFlowResult,
     ConfigSubentry,
@@ -24,6 +25,7 @@ from homeassistant.data_entry_flow import AbortFlow
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.selector import (
+    BooleanSelector,
     ConfigEntrySelector,
     ConfigEntrySelectorConfig,
     DeviceFilterSelectorConfig,
@@ -39,9 +41,26 @@ from homeassistant.helpers.selector import (
 from homeassistant.helpers.service_info.zeroconf import ZeroconfServiceInfo
 import voluptuous as vol
 
-from .const import CONF_INTERVAL, CONF_NODE, CONF_VERIFIER, DEFAULT_INTERVAL, DOMAIN, SUBENTRY_DEVICE
-from .coordinator import action_name
-from .verifier import NotRegisteredError, VerifierClient, VerifierError, normalize_url
+from .const import (
+    CONF_ADMIN_TOKEN,
+    CONF_INTERVAL,
+    CONF_NODE,
+    CONF_REPLACE,
+    CONF_VERIFIER,
+    DEFAULT_INTERVAL,
+    DOMAIN,
+    SUBENTRY_DEVICE,
+)
+from .coordinator import DeviceError, action_name, ask_identity, ask_token
+from .verifier import (
+    AlreadyRegisteredError,
+    NotRegisteredError,
+    RefusedError,
+    VerifierClient,
+    VerifierError,
+    WrongTokenError,
+    normalize_url,
+)
 
 VERIFIER_SCHEMA = vol.Schema(
     {
@@ -58,6 +77,17 @@ DEVICE_SCHEMA = vol.Schema(
         )
     }
 )
+
+# The token allows any firmware for any device. So it is asked for every time and never stored.
+ENROLL_SCHEMA = vol.Schema(
+    {
+        vol.Required(CONF_ADMIN_TOKEN): TextSelector(
+            TextSelectorConfig(type=TextSelectorType.PASSWORD, autocomplete="off")
+        )
+    }
+)
+# Not shown as an error, the dialog continues with the step "enroll".
+NOT_ENROLLED = {"base": "not_enrolled"}
 
 
 @callback
@@ -108,13 +138,43 @@ async def _check_device(hass: HomeAssistant, device_id: str, url: str) -> dict[s
     node = _node_name(hass, device_id)
     if node is None or not hass.services.has_service("esphome", action_name(node)):
         return {"base": "no_attestation"}
+    client = VerifierClient(async_get_clientsession(hass), url)
     try:
-        await VerifierClient(async_get_clientsession(hass), url).challenge(node)
-    except NotRegisteredError:
-        return {"base": "not_registered"}
+        try:
+            await client.challenge(node)
+        except NotRegisteredError:
+            return NOT_ENROLLED if await client.can_enroll() else {"base": "not_registered"}
     except VerifierError:
         return {"base": "cannot_connect"}
     return {}
+
+
+async def _enroll(
+    hass: HomeAssistant, device_id: str, node: str, url: str, admin_token: str, replace: bool = False
+) -> tuple[dict[str, str], str]:
+    """Registers the device and allows the firmware it runs. Returns the errors for the form and the reason.
+
+    Can be repeated: what is already registered stays as it is.
+    """
+    client = VerifierClient(async_get_clientsession(hass), url)
+    device = dr.async_get(hass).async_get(device_id)
+    version = (device and device.sw_version) or ""
+    try:
+        identity, interval_max = await ask_identity(hass, device_id, node)
+        await client.enroll(admin_token, node, identity, replace)
+        token = await ask_token(hass, device_id, node, await client.challenge(node))
+        await client.allow_firmware(admin_token, node, token, version, interval_max)
+    except DeviceError as err:
+        return {"base": "no_response"}, str(err)
+    except WrongTokenError:
+        return {CONF_ADMIN_TOKEN: "wrong_token"}, ""
+    except AlreadyRegisteredError:
+        return {"base": "already_registered"}, ""
+    except RefusedError as err:
+        return {"base": "refused"}, str(err)
+    except VerifierError:
+        return {"base": "cannot_connect"}, ""
+    return {}, ""
 
 
 @callback
@@ -131,6 +191,9 @@ def _device(hass: HomeAssistant, device_id: str) -> ConfigSubentryData:
 class AttestationConfigFlow(ConfigFlow, domain=DOMAIN):
     VERSION = 2
     _mac: str
+    # Only for the step "enroll": what the device is added to afterwards
+    _options: dict[str, Any]
+    _verifier_id: str | None  # ID of an entry, None for a new one
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         """Adds a verifier. Its devices follow as subentries."""
@@ -168,6 +231,9 @@ class AttestationConfigFlow(ConfigFlow, domain=DOMAIN):
                 errors = {"base": "verifier_removed"}
             elif not (errors := await self._check_discovered(verifier.options[CONF_URL])):
                 return self._add_to(verifier)
+            elif errors is NOT_ENROLLED:
+                self._options, self._verifier_id = dict(verifier.options), verifier.entry_id
+                return await self.async_step_enroll()
         fields = {}
         if len(verifiers) > 1:
             selector = ConfigEntrySelector(ConfigEntrySelectorConfig(integration=DOMAIN))
@@ -188,19 +254,50 @@ class AttestationConfigFlow(ConfigFlow, domain=DOMAIN):
             if not (errors := await _check_verifier(self.hass, options[CONF_URL])) and not (
                 errors := await self._check_discovered(options[CONF_URL])
             ):
-                # Another dialog may have added the verifier while this one was open.
-                for entry in _verifiers(self.hass):
-                    if entry.options[CONF_URL] == options[CONF_URL]:
-                        return self._add_to(entry)
-                device = _device(self.hass, _device_by_mac(self.hass, self._mac))
-                await self.async_set_unique_id(None)  # the entry is the verifier, not this device
-                return self.async_create_entry(title=options[CONF_URL], data={}, options=options, subentries=[device])
+                return await self._add_with_verifier(options)
+            if errors is NOT_ENROLLED:
+                self._options, self._verifier_id = options, None
+                return await self.async_step_enroll()
         return self.async_show_form(
             step_id="discovery_verifier",
             data_schema=self.add_suggested_values_to_schema(VERIFIER_SCHEMA, user_input),
             description_placeholders=self.context["title_placeholders"],
             errors=errors,
         )
+
+    async def async_step_enroll(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        """Registers the device with the verifier, then adds it."""
+        self._abort_if_device_configured()
+        errors: dict[str, str] = {}
+        reason = ""
+        if user_input is not None:
+            if (device_id := _device_by_mac(self.hass, self._mac)) is None:
+                errors = {"base": "not_in_esphome"}
+            else:
+                node, url = _node_name(self.hass, device_id), self._options[CONF_URL]
+                errors, reason = await _enroll(self.hass, device_id, node, url, user_input[CONF_ADMIN_TOKEN].strip())
+            if not errors:
+                self._abort_if_device_configured()
+                if self._verifier_id is None:
+                    return await self._add_with_verifier(self._options)
+                if verifier := self.hass.config_entries.async_get_entry(self._verifier_id):
+                    return self._add_to(verifier)
+                return await self.async_step_discovery_confirm()  # the verifier was removed meanwhile
+        return self.async_show_form(
+            step_id="enroll",
+            data_schema=ENROLL_SCHEMA,
+            description_placeholders={**self.context["title_placeholders"], "reason": reason},
+            errors=errors,
+        )
+
+    async def _add_with_verifier(self, options: dict[str, Any]) -> ConfigFlowResult:
+        # Another dialog may have added the verifier while this one was open.
+        for entry in _verifiers(self.hass):
+            if entry.options[CONF_URL] == options[CONF_URL]:
+                return self._add_to(entry)
+        device = _device(self.hass, _device_by_mac(self.hass, self._mac))
+        await self.async_set_unique_id(None)  # the entry is the verifier, not this device
+        return self.async_create_entry(title=options[CONF_URL], data={}, options=options, subentries=[device])
 
     @callback
     def _abort_if_device_configured(self) -> None:
@@ -250,16 +347,81 @@ class VerifierOptionsFlow(OptionsFlow):
 
 
 class DeviceSubentryFlow(ConfigSubentryFlow):
-    """Adds a device by hand."""
+    """Adds a device by hand, or enrolls it again."""
+
+    _device_id: str
+    _key_changed = False
 
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
         errors: dict[str, str] = {}
         if user_input is not None:
-            device_id = user_input[CONF_DEVICE_ID]
-            if _is_configured(self.hass, device_id):
+            self._device_id = user_input[CONF_DEVICE_ID]
+            if _is_configured(self.hass, self._device_id):
                 return self.async_abort(reason="already_configured")
-            if not (errors := await _check_device(self.hass, device_id, self._get_entry().options[CONF_URL])):
-                device = _device(self.hass, device_id)
-                return self.async_create_entry(title=device["title"], data=device["data"], unique_id=device_id)
+            if not (errors := await _check_device(self.hass, self._device_id, self._get_entry().options[CONF_URL])):
+                return self._add()
+            if errors is NOT_ENROLLED:
+                return await self.async_step_enroll()
         schema = self.add_suggested_values_to_schema(DEVICE_SCHEMA, user_input)
         return self.async_show_form(step_id="user", data_schema=schema, errors=errors)
+
+    async def async_step_enroll(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Registers the device with the verifier, then adds it."""
+        errors: dict[str, str] = {}
+        reason = ""
+        node = _node_name(self.hass, self._device_id)
+        if user_input is not None:
+            if node is None:
+                errors = {"base": "no_attestation"}
+            else:
+                url, admin_token = self._get_entry().options[CONF_URL], user_input[CONF_ADMIN_TOKEN].strip()
+                errors, reason = await _enroll(self.hass, self._device_id, node, url, admin_token)
+            if not errors:
+                if _is_configured(self.hass, self._device_id):
+                    return self.async_abort(reason="already_configured")
+                return self._add()
+        return self.async_show_form(
+            step_id="enroll",
+            data_schema=ENROLL_SCHEMA,
+            description_placeholders={"name": node or "", "reason": reason},
+            errors=errors,
+        )
+
+    async def async_step_reconfigure(self, user_input: dict[str, Any] | None = None) -> SubentryFlowResult:
+        """Enrolls a device again: after new firmware, or with a new key after its flash was erased."""
+        entry, subentry = self._get_entry(), self._get_reconfigure_subentry()
+        node, url = subentry.data[CONF_NODE], entry.options[CONF_URL]
+        errors: dict[str, str] = {}
+        reason = ""
+        if user_input is None:
+            try:
+                if not await VerifierClient(async_get_clientsession(self.hass), url).can_enroll():
+                    return self.async_abort(reason="verifier_too_old")
+            except VerifierError:
+                return self.async_abort(reason="cannot_connect")
+        else:
+            replace = user_input.get(CONF_REPLACE, False)
+            errors, reason = await _enroll(
+                self.hass, subentry.data[CONF_DEVICE_ID], node, url, user_input[CONF_ADMIN_TOKEN].strip(), replace
+            )
+            if not errors:
+                if entry.state is ConfigEntryState.LOADED:
+                    await entry.runtime_data[subentry.subentry_id].async_refresh()
+                return self.async_abort(reason="reconfigure_successful")
+            if errors == {"base": "already_registered"} and not replace:
+                self._key_changed = True  # a new key is only accepted after a confirmation
+                errors = {"base": "key_changed"}
+        schema = ENROLL_SCHEMA
+        if self._key_changed:
+            schema = schema.extend({vol.Required(CONF_REPLACE, default=False): BooleanSelector()})
+        return self.async_show_form(
+            step_id="reconfigure",
+            data_schema=schema,
+            description_placeholders={"name": node, "reason": reason},
+            errors=errors,
+        )
+
+    @callback
+    def _add(self) -> SubentryFlowResult:
+        device = _device(self.hass, self._device_id)
+        return self.async_create_entry(title=device["title"], data=device["data"], unique_id=self._device_id)
