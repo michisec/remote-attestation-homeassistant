@@ -37,7 +37,7 @@
           "admin_token": "Admin-Token des Verifiers"
         },
         "data_description": {
-          "admin_token": "ATT_ADMIN_TOKEN aus der Datei verifier.env oder admin_token in der Konfiguration der Home-Assistant-App. Er wird nur für diesen Schritt benutzt und nicht gespeichert."
+          "admin_token": "Mit Docker zeigt ihn „docker compose exec verifier /verifier token“ an. Bei der Home-Assistant-App ist es admin_token in der Konfiguration der App. Er wird nur für diesen Schritt benutzt und nicht gespeichert."
         }
       }
     },
@@ -82,7 +82,7 @@
             "admin_token": "Admin-Token des Verifiers"
           },
           "data_description": {
-            "admin_token": "ATT_ADMIN_TOKEN aus der Datei verifier.env oder admin_token in der Konfiguration der Home-Assistant-App. Er wird nur für diesen Schritt benutzt und nicht gespeichert."
+            "admin_token": "Mit Docker zeigt ihn „docker compose exec verifier /verifier token“ an. Bei der Home-Assistant-App ist es admin_token in der Konfiguration der App. Er wird nur für diesen Schritt benutzt und nicht gespeichert."
           }
         },
         "reconfigure": {
@@ -93,7 +93,7 @@
             "replace": "Schlüssel des Geräts ersetzen"
           },
           "data_description": {
-            "admin_token": "ATT_ADMIN_TOKEN aus der Datei verifier.env oder admin_token in der Konfiguration der Home-Assistant-App. Er wird nur für diesen Schritt benutzt und nicht gespeichert.",
+            "admin_token": "Mit Docker zeigt ihn „docker compose exec verifier /verifier token“ an. Bei der Home-Assistant-App ist es admin_token in der Konfiguration der App. Er wird nur für diesen Schritt benutzt und nicht gespeichert.",
             "replace": "Nur, wenn du den Flash des Geräts selbst gelöscht hast. Sonst gibt sich vielleicht ein anderes Gerät als dieses aus."
           }
         }
