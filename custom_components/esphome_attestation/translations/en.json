@@ -37,7 +37,7 @@
           "admin_token": "Admin token of the verifier"
         },
         "data_description": {
-          "admin_token": "ATT_ADMIN_TOKEN from the file verifier.env, or admin_token in the configuration of the Home Assistant app. It is only used for this step and not stored."
+          "admin_token": "With Docker, show it with “docker compose exec verifier /verifier token”. With the Home Assistant app, it is admin_token in the configuration of the app. It is only used for this step and not stored."
         }
       }
     },
@@ -82,7 +82,7 @@
             "admin_token": "Admin token of the verifier"
           },
           "data_description": {
-            "admin_token": "ATT_ADMIN_TOKEN from the file verifier.env, or admin_token in the configuration of the Home Assistant app. It is only used for this step and not stored."
+            "admin_token": "With Docker, show it with “docker compose exec verifier /verifier token”. With the Home Assistant app, it is admin_token in the configuration of the app. It is only used for this step and not stored."
           }
         },
         "reconfigure": {
@@ -93,7 +93,7 @@
             "replace": "Replace the key of the device"
           },
           "data_description": {
-            "admin_token": "ATT_ADMIN_TOKEN from the file verifier.env, or admin_token in the configuration of the Home Assistant app. It is only used for this step and not stored.",
+            "admin_token": "With Docker, show it with “docker compose exec verifier /verifier token”. With the Home Assistant app, it is admin_token in the configuration of the app. It is only used for this step and not stored.",
             "replace": "Only if you have erased the flash of the device yourself. Otherwise another device may be pretending to be this one."
           }
         }
