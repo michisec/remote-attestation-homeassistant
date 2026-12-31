@@ -38,6 +38,8 @@ If the device is not discovered, add the integration **Remote Attestation for ES
 
 > [!IMPORTANT]
 > Only enroll a device you have just flashed yourself. The firmware it runs at that moment is accepted as it is, only later changes are noticed. For a stricter check, add the device with its firmware file in the [dashboard](https://github.com/michisec/remote-attestation-dashboard).
+>
+> Only use it in your home network. With an `http://` address, the admin token is sent without encryption.
 
 ## Entities
 
